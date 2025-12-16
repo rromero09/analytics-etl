@@ -1,0 +1,94 @@
+# =============================================================================
+# BAKEHOUSE ETL - LOCAL DOCKER ENVIRONMENT
+# =============================================================================
+#
+# This runs everything locally in Docker:
+#   - PostgreSQL database (stores your sales data)
+#   - Airflow (runs and monitors the ETL)
+#
+# QUICK START:
+#   1. Add your Square token to .env file:
+#      echo "SQUARE_ACCESS_TOKEN=your_token_here" > .env
+#
+#   2. Start everything:
+#      docker-compose up -d
+#
+#   3. Wait ~30 seconds for Airflow to start, then open:
+#      http://localhost:8080
+#      Username: airflow
+#      Password: airflow
+#
+#   4. Trigger the DAG manually to test
+#
+#   5. Stop when done:
+#      docker-compose down
+#
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL - Our sales database
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:15
+    container_name: bakehouse_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: bakehouse
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Airflow - Runs our ETL pipeline
+  # ---------------------------------------------------------------------------
+  airflow:
+    image: apache/airflow:2.10.4-python3.11
+    container_name: bakehouse_airflow
+    env_file:
+      - .env
+    environment:
+      # Airflow config
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:postgres@postgres:5432/bakehouse
+
+      # Our ETL settings (pre-configured for local Docker)
+      ENVIRONMENT: development
+      LOCAL_DB_HOST: postgres
+      LOCAL_DB_PORT: '5432'
+      LOCAL_DB_NAME: bakehouse
+      LOCAL_DB_USER: postgres
+      LOCAL_DB_PASSWORD: postgres
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./app:/opt/airflow/app
+      - ./logs:/opt/airflow/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      bash -c "
+        echo 'Installing dependencies...' &&
+        pip install -q python-dotenv requests python-dateutil sqlalchemy psycopg2-binary &&
+        echo 'Setting up Airflow...' &&
+        airflow db migrate &&
+        airflow users create --username airflow --password airflow --firstname Admin --lastname User --role Admin --email admin@example.com 2>/dev/null || true &&
+        echo 'Starting Airflow...' &&
+        airflow scheduler &
+        exec airflow webserver
+      "
+
+volumes:
+  postgres_data:

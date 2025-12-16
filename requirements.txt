@@ -1,22 +1,19 @@
-# Web Framework
-fastapi==0.121.1
-uvicorn[standard]==0.38.0
+# Apache Airflow
+apache-airflow==2.10.4
 
-# Database
+# Database (SQLAlchemy with PostgreSQL driver)
 sqlalchemy==2.0.44
-#
 psycopg2-binary==2.9.11
 
-
-# Env Configuration
-python-dotenv==1.0.0
-
-
+# HTTP Client (Square API)
 requests==2.31.0
 
-
-pandas==2.3.3
+# Environment Configuration
+python-dotenv==1.0.0
 
 # Timezone Support
 pytz==2025.2
 python-dateutil==2.9.0.post0
+
+# Data Processing
+pandas>=2.0.0
